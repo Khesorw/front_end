@@ -1,42 +1,3 @@
-// import { useState } from "react";
-
-// import RecordRTC from "recordrtc";
-
-// export default function Recorder({inferLang = "en", srcLang = "ar"}) {
-//   const [recorder, setRecorder] = useState(null);
-//   const [audioUrl, setAudioUrl] = useState(null);
-
-//   const startRecording = async () => {
-//     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-//     const newRecorder = new RecordRTC(stream, {
-//       type: "audio",
-//       mimeType: "audio/wav",  // Ensures WAV output
-//     });
-//     newRecorder.startRecording();
-//     setRecorder(newRecorder);
-//   };
-
-//   const stopRecording = () => {
-//     recorder.stopRecording(() => {
-//       const blob = recorder.getBlob();
-//       const url = URL.createObjectURL(blob);
-//       setAudioUrl(url);
-//     });
-//   };
-
-//   return (
-//     <div>
-//       <button onClick={startRecording}>🎙 Start</button>
-//       <button onClick={stopRecording}>⏹ Stop</button>
-//       {audioUrl && (
-//         <div>
-//           <audio controls src={audioUrl}></audio>
-//           <a href={audioUrl} download="recording.wav">Download WAV</a>
-//         </div>
-//       )}
-//     </div>
-//   );
-// }
 
 
 
@@ -46,15 +7,22 @@ import RecordRTC from "recordrtc";
 export default function Recorder({ onSave }) {
   const [recorder, setRecorder] = useState(null);
   const [audioUrl, setAudioUrl] = useState(null);
+  const [isRecording, setIsRecording] = useState(false);
 
   const startRecording = async () => {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    const newRecorder = new RecordRTC(stream, {
-      type: "audio",
-      mimeType: "audio/wav",
-    });
-    newRecorder.startRecording();
-    setRecorder(newRecorder);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const newRecorder = new RecordRTC(stream, {
+        type: "audio",
+        mimeType: "audio/wav",
+      });
+      newRecorder.startRecording();
+      setRecorder(newRecorder);
+      setIsRecording(true);
+      setAudioUrl(null); // clear any previous recording
+    } catch (err) {
+      console.error("Error accessing microphone:", err);
+    }
   };
 
   const stopRecording = () => {
@@ -63,16 +31,39 @@ export default function Recorder({ onSave }) {
       const blob = recorder.getBlob();
       const url = URL.createObjectURL(blob);
       setAudioUrl(url);
+      setIsRecording(false);
 
-      if (onSave) onSave(blob); // 🔹 send blob back up
+      if (onSave) onSave(blob); // send blob to parent if needed
     });
   };
 
+  const deleteRecording = () => {
+    setAudioUrl(null);
+    setRecorder(null);
+    setIsRecording(false);
+  };
+
   return (
-    <div>
-      <button onClick={startRecording}>🎙 Start</button>
-      <button onClick={stopRecording}>⏹ Stop</button>
-      {audioUrl && <audio controls src={audioUrl}></audio>}
+    <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+      {!isRecording && !audioUrl && (
+        <button onClick={startRecording}>🎙 Start Recording</button>
+      )}
+
+      {isRecording && (
+        <button onClick={stopRecording}>⏹ Stop Recording</button>
+      )}
+
+      {audioUrl && (
+        <div>
+          <audio controls src={audioUrl}></audio>
+          <div style={{ marginTop: "8px" }}>
+            <button onClick={deleteRecording}>🗑 Delete & Re-record</button>
+            <button onClick={startRecording} style={{ marginLeft: "8px" }}>
+              🔁 Re-record
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
